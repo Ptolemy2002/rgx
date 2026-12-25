@@ -148,8 +148,12 @@ function main() {
     const baselines = new Map();
     const results = [];
     for (const benchCase of selected) {
-        // A case newer than the running version measures a feature that isn't released yet, so it has no baseline.
-        const released = compareVersions(benchCase.since, version) <= 0;
+        // A case from the running version or newer has no baseline to compare
+        // with: a newer feature isn't released yet, and the running version
+        // may not be published yet when its version-bump commit is pushed
+        // (comparing a build with its own published version would also be
+        // meaningless). Such cases are timed but not compared.
+        const released = compareVersions(benchCase.since, version) < 0;
         if (released && !baselines.has(benchCase.since)) baselines.set(benchCase.since, loadBaseline(benchCase.since));
 
         const result = runCase(benchCase, current, released ? baselines.get(benchCase.since) : null, args.rounds);
@@ -163,7 +167,7 @@ function main() {
             );
         } else {
             result.passed = true;
-            console.log(`new  ${result.name}: ${formatMs(result.current)} (not compared, since ${result.since} isn't released)`);
+            console.log(`new  ${result.name}: ${formatMs(result.current)} (not compared, since ${result.since} is the current version or newer)`);
         }
         results.push(result);
     }
@@ -176,7 +180,7 @@ function main() {
 
     if (process.env.GITHUB_STEP_SUMMARY) {
         const rows = results.map((r) => r.ratio === undefined
-            ? `| 🆕 | ${r.name} | ${formatMs(r.current)} | ${r.since} (unreleased) | | |`
+            ? `| 🆕 | ${r.name} | ${formatMs(r.current)} | ${r.since} (not compared) | | |`
             : `| ${r.passed ? "✅" : "❌"} | ${r.name} | ${formatMs(r.current)} | ${formatMs(r.baseline)} (${r.since}) | ${r.ratio.toFixed(2)}x | ${r.maxRatio}x |`
         );
         fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
