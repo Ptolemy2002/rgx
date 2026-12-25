@@ -16,6 +16,13 @@ Changes to the exact regex source the library outputs aren't considered breaking
 - The `RGXParsableToken` interface describes class tokens with a parse pass of their own (`parse(text, options)` and `matchesWhole(text, flags)`), with `isRGXParsableToken` and `assertRGXParsableToken` to check for one. `RGXListToken` and `RGXPermutationToken` implement it, and their parse options are now both the new `RGXTokenParseOptions` type (`RGXListParseOptions` and `RGXPermutationParseOptions` are kept as aliases). See [parsable.md](./docs/class/token/parsable.md).
 - `RGXListToken` has a `matchesWhole(text, flags)` method, which checks whether the list's pattern matches all of the text, with the regex cached per set of flags. `parse()` accepts a `matched` option, which has no effect yet.
 
+### Development
+
+These don't change the published package.
+
+- A GitHub Actions workflow runs the type check, the tests with coverage and the benchmarks on Node 24 for every push and pull request. `npm run test:coverage` now fails below 100% coverage.
+- `npm run bench` builds the library and compares the speed of a set of cases (nested resolution, nested wrappers, lexing, walking, templates, `rgxParse` and the accent-insensitive flag) with 15.0.0, installed as the `rgx-baseline` dev dependency, failing if a case takes more than 1.5x as long (more for cases with a known slowdown). See [bench/README.md](./bench/README.md).
+
 ## 15.2.0 - 2026-11-11
 
 ### Added

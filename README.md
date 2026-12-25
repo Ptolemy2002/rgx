@@ -79,4 +79,7 @@ The following commands exist in the project:
 - `npm run release-major` - Publishes the library to npm with a major version bump
 - `npm run test` - Runs the tests for the library
 - `npm run test:watch` - Runs the tests for the library in watch mode
-- `npm run test:coverage` - Runs the tests for the library and generates a coverage report
+- `npm run test:coverage` - Runs the tests for the library and generates a coverage report, failing below 100% coverage
+- `npm run bench` - Builds the library and compares its speed with 15.0.0 (see [bench/README.md](./bench/README.md))
+
+A GitHub Actions workflow ([.github/workflows/ci.yml](./.github/workflows/ci.yml)) runs the type check, the tests with coverage, and the benchmarks on every push and pull request.
