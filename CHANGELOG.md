@@ -8,13 +8,24 @@ Changes to the exact regex source the library outputs aren't considered breaking
 
 ---
 
-## Unreleased
+## 15.3.0 - 2026-12-24
 
 ### Added
 
 - `RGXPermutationToken` (and `rgxPermutation`) matches a set of items in any order, each at most once by default, so `rgxPermutation(["a", "b", "c"])` matches `abc`, `cab` and every other order. An item can be given as `{ item, min, max }` to set how many times it can appear (`isRGXPermutationItemConfig` tells these apart from tokens), and `min` and `max` options bound the number of items in total (by default, every item), so it can also match any subset of the items. A `separator` option matches a token between items, and items and separators are matched atomically by default. The pattern only matches a run of items within the total bounds (like `(?:a|b|c){3}`) rather than listing every order, so `parse(text, { flags })` checks the counts, walking the text with the same items and returning an `RGXCapture` for each one, with the item's index as its `branch`. It first checks that the pattern matches all of the text (also available as `matchesWhole(text, flags)`, with the regex cached per set of flags), so text of the wrong shape throws one clear error, and `matched: true` skips that check for text already known to match. It throws the new `RGXPermutationParseFailedError` for a mismatch, as soon as an item appears too many times or there are too many items, and at the end if there are too few, or an item appears fewer times than its minimum. Items can be parts (alias parts are serialized to JSON by their alias) or plain tokens, the same as `RGXListToken` items. With a separator, each item appears twice in the pattern, so an item with a named group throws `RGXDuplicateGroupNameError` naming it. See [permutation.md](./docs/class/token/permutation.md).
 - The `RGXParsableToken` interface describes class tokens with a parse pass of their own (`parse(text, options)` and `matchesWhole(text, flags)`), with `isRGXParsableToken` and `assertRGXParsableToken` to check for one. `RGXListToken` and `RGXPermutationToken` implement it, and their parse options are now both the new `RGXTokenParseOptions` type (`RGXListParseOptions` and `RGXPermutationParseOptions` are kept as aliases). See [parsable.md](./docs/class/token/parsable.md).
 - `RGXListToken` has a `matchesWhole(text, flags)` method, which checks whether the list's pattern matches all of the text, with the regex cached per set of flags. `parse()` accepts a `matched` option, which has no effect yet.
+
+### Fixed
+
+- Walking and lexing are faster again, after 15.2.0 made them slower than 15.0.0 (about 2x for walking and 1.4x for lexing in the new benchmarks). They built a new `ExtRegExp` for every match attempt (adding the `y` or `g` flag), and building an `ExtRegExp` had become more than twice as slow with exact text, atomic groups and pattern transformers. Now `regexMatchAtPosition`, `regexMatchAfterPosition` and the functions built on them reuse the sticky or global copy made for the same regex object, the walker reuses the regex compiled for a step source it has seen before, and both caches start over whenever a flag or pattern transformer is registered, unregistered, enabled or disabled. Building an `ExtRegExp` is faster too, since the built-in pattern transformers skip patterns with no case modifier group without parsing them, and checking flags is cheaper. Walking and lexing are now faster than in 15.0.0 (about 0.55x of its time in the benchmarks).
+
+### Development
+
+These don't change the published package.
+
+- A GitHub Actions workflow runs the type check, the tests with coverage and the benchmarks on Node 24 for every push and pull request. `npm run test:coverage` now fails below 100% coverage.
+- `npm run bench` builds the library and compares the speed of a set of cases with the oldest version that has each case's feature (15.0.0 for older features), installed from npm when needed, failing if a case takes more than 1.5x as long (more for cases with a known slowdown). Cases for features that aren't released yet are timed but not compared. See [bench/README.md](./bench/README.md).
 
 ## 15.2.0 - 2026-11-11
 

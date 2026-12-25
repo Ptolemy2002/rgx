@@ -90,18 +90,6 @@ Each entry has a `##` heading naming the change, followed by:
 - **Effort**: L. Escapes, character classes and backreferences under `i` are the hard parts.
 - **Notes**: This fits the pattern transformer system (see [docs/pattern-transformer.md](./docs/pattern-transformer.md)) as a built-in transformer registered disabled. Lowering the `engines` requirement would also mean running the tests on the older Node versions.
 
-## CI workflow
-
-- **Idea**: A GitHub Actions workflow that runs `typecheck` and `test:coverage` on Node 24 for every push and pull request, with a coverage threshold.
-- **Why**: The repository has no CI, so regressions are only caught when someone runs the tests locally.
-- **Effort**: S.
-
-## Benchmarks
-
-- **Idea**: A small benchmark script for the cases sped up in 15.0.0 (deeply nested resolution, nested wrappers, lexing).
-- **Why**: So those speedups don't quietly regress.
-- **Effort**: S to M.
-
 ## Let flag transformers see exact text
 
 - **Idea**: An option on `registerFlagTransformer` (such as `{ seesExactText: true }`) that gives that transformer the pattern with its exact text still in its marker groups, instead of emptied out.

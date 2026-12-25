@@ -39,6 +39,10 @@ N=$(dirname $(npx -y node@24 -e 'console.log(process.execPath)'))
 PATH=$N:$PATH npm run test
 ```
 
+## CI and benchmarks
+
+`.github/workflows/ci.yml` runs `typecheck`, `test:coverage` (which fails below 100% coverage) and `bench` on every push and pull request. `npm run bench` compares the speed of each case in `./bench/cases.js` with the published version named by its `since` (the oldest version with that feature, no older than 15.0.0, installed from npm into `./bench/.baselines`) and fails if one takes more than its allowed ratio. Cases newer than the version in `package.json` are timed without comparing. When you add a feature worth guarding, add a case with `since` set to the version it will ship in, using only APIs that exist in that version. See `./bench/README.md`. If a change makes a case fail, find out why before raising its `maxRatio`, and track any accepted slowdown in `./PENDING_MINOR_CHANGES.md`.
+
 ## Changelog
 
 `./CHANGELOG.md` lists the changes in each released version from 10.0.0 onward. When you make a user-facing change, add it to the "Unreleased" section, under "Breaking", "Added", "Changed" or "Fixed". The user moves those entries under a version heading when they release.

@@ -18,6 +18,13 @@ function isCaseModifierGroup(node: AST.Node): node is AST.Group {
     return node.modifiers.add.ignoreCase || node.modifiers.remove?.ignoreCase === true;
 }
 
+// Whether the source could have a case modifier group, such as (?i:...) or (?-i:...). Both transformers only change
+// sources that have one, so they skip parsing the rest, which is most finished patterns.
+const caseModifierGroupStart = /\(\?[-ims]*i[-ims]*:/;
+function mayHaveCaseModifierGroup(source: string): boolean {
+    return caseModifierGroupStart.test(source);
+}
+
 // The element itself, or the element a quantifier applies to.
 function baseElement(element: AST.Element): AST.Element {
     return element.type === 'Quantifier' ? element.element : element;
@@ -131,7 +138,7 @@ function fixElement(element: AST.Element): string {
 // Rewrites case modifier groups with misread alternations, such as (?i:a|[b]) into (?:(?i:a)|(?i:[b])), splitting the
 // group around any inner disjunction: (?i:x(?:a|[b])) becomes (?:(?i:x)(?:(?i:a)|(?i:[b]))).
 export function modifierGroupAlternativesPatternTransformer(source: string, flags: string): string {
-    if (flags.includes('u') || flags.includes('v')) return source;
+    if (flags.includes('u') || flags.includes('v') || !mayHaveCaseModifierGroup(source)) return source;
     const ast = parseRegexSource(source, scanOptionsFromFlags(flags));
     if (ast === null || !hasMisreadModifierGroup(ast.alternatives)) return source;
     return fixAlternatives(ast.alternatives);
@@ -141,7 +148,7 @@ export function modifierGroupAlternativesPatternTransformer(source: string, flag
 // \w-style escapes after it, until the next group is opened: /^(?i:a)[B]$/v matches "ab". Opening an empty group right
 // after the modifier group stops it, so one is inserted wherever something other than a group follows.
 export function modifierGroupLeaksPatternTransformer(source: string, flags: string): string {
-    if (!flags.includes('u') && !flags.includes('v')) return source;
+    if ((!flags.includes('u') && !flags.includes('v')) || !mayHaveCaseModifierGroup(source)) return source;
     const ast = parseRegexSource(source, scanOptionsFromFlags(flags));
     if (ast === null) return source;
 

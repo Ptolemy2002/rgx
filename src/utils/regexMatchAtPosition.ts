@@ -1,5 +1,5 @@
 import { assertInRange } from "src/errors/outOfBounds";
-import { regexWithFlags } from "./regexWithFlags";
+import { cachedRegexWithFlag } from "src/internal/compiledRegexCache";
 import { RGXRegexNotMatchedAtPositionError } from "src/errors";
 
 
@@ -13,7 +13,7 @@ export function regexMatchAtPosition(regex: RegExp, str: string, position: numbe
     */
     assertInRange(position, {min: 0, max: str.length, inclusiveRight: false}, 'String index out of bounds');
 
-    const stickyRegex = regexWithFlags(regex, "y");
+    const stickyRegex = cachedRegexWithFlag(regex, "y");
     stickyRegex.lastIndex = position;
     const match = stickyRegex.exec(str);
 

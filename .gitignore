@@ -28,3 +28,5 @@ post.md
 
 # ignore package-lock since we use pnpm
 package-lock.json
+# benchmark baselines installed from npm
+bench/.baselines
