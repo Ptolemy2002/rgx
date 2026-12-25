@@ -3,8 +3,8 @@
 // version named by `since`, which should be the oldest version with the
 // feature the case measures (but no older than 15.0.0, the first version with
 // benchmarks in mind). Only use APIs that exist in that version, with the same
-// meaning. A case whose `since` is newer than the version in package.json is a
-// feature that isn't released yet, so it is timed without a comparison.
+// meaning. A case whose `since` is the version in package.json or newer is
+// timed without a comparison, since it has no earlier published baseline.
 //
 // A case may set maxRatio to allow more than the default ratio, for a known
 // slowdown that is tracked in PENDING_MINOR_CHANGES.md. Lower it once fixed.
