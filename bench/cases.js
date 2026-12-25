@@ -151,7 +151,7 @@ module.exports = [
         },
     },
     {
-        // Not released yet: next minor after 15.2.0. Change `since` if the release gets another version.
+        // Permutation tokens were added in 15.3.0.
         name: "permutation parse of 6 items",
         since: "15.3.0",
         iterations: 50,
