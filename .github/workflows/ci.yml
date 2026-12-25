@@ -31,7 +31,7 @@ jobs:
       - run: pnpm run test:coverage
 
   bench:
-    name: Benchmarks against 15.0.0
+    name: Benchmarks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -43,5 +43,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Builds, then fails if a case is slower than its allowed ratio of 15.0.0 (see bench/README.md).
+      # The published versions the cases are compared with, installed by bench/run.js when missing.
+      - uses: actions/cache@v6
+        with:
+          path: bench/.baselines
+          key: rgx-baselines-${{ hashFiles('bench/cases.js') }}
+          restore-keys: rgx-baselines-
+      # Builds, then fails if a case is slower than its allowed ratio of its baseline (see bench/README.md).
       - run: pnpm run bench

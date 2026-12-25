@@ -41,7 +41,7 @@ PATH=$N:$PATH npm run test
 
 ## CI and benchmarks
 
-`.github/workflows/ci.yml` runs `typecheck`, `test:coverage` (which fails below 100% coverage) and `bench` on every push and pull request. `npm run bench` compares the speed of the cases in `./bench/cases.js` with 15.0.0 (the `rgx-baseline` dev dependency) and fails if one takes more than its allowed ratio. Cases only use APIs that exist in 15.0.0. See `./bench/README.md`. If a change makes a case fail, find out why before raising its `maxRatio`, and track any accepted slowdown in `./PENDING_MINOR_CHANGES.md`.
+`.github/workflows/ci.yml` runs `typecheck`, `test:coverage` (which fails below 100% coverage) and `bench` on every push and pull request. `npm run bench` compares the speed of each case in `./bench/cases.js` with the published version named by its `since` (the oldest version with that feature, no older than 15.0.0, installed from npm into `./bench/.baselines`) and fails if one takes more than its allowed ratio. Cases newer than the version in `package.json` are timed without comparing. When you add a feature worth guarding, add a case with `since` set to the version it will ship in, using only APIs that exist in that version. See `./bench/README.md`. If a change makes a case fail, find out why before raising its `maxRatio`, and track any accepted slowdown in `./PENDING_MINOR_CHANGES.md`.
 
 ## Changelog
 

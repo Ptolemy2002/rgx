@@ -21,7 +21,7 @@ Changes to the exact regex source the library outputs aren't considered breaking
 These don't change the published package.
 
 - A GitHub Actions workflow runs the type check, the tests with coverage and the benchmarks on Node 24 for every push and pull request. `npm run test:coverage` now fails below 100% coverage.
-- `npm run bench` builds the library and compares the speed of a set of cases (nested resolution, nested wrappers, lexing, walking, templates, `rgxParse` and the accent-insensitive flag) with 15.0.0, installed as the `rgx-baseline` dev dependency, failing if a case takes more than 1.5x as long (more for cases with a known slowdown). See [bench/README.md](./bench/README.md).
+- `npm run bench` builds the library and compares the speed of a set of cases with the oldest version that has each case's feature (15.0.0 for older features), installed from npm when needed, failing if a case takes more than 1.5x as long (more for cases with a known slowdown). Cases for features that aren't released yet are timed but not compared. See [bench/README.md](./bench/README.md).
 
 ## 15.2.0 - 2026-11-11
 

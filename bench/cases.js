@@ -1,6 +1,10 @@
 // Benchmark cases. Each case is a function of the library module, so the same
-// code runs against the current build and the 15.0.0 baseline. Only use APIs
-// that exist in both, with the same meaning.
+// code runs against the current build and the case's baseline: the published
+// version named by `since`, which should be the oldest version with the
+// feature the case measures (but no older than 15.0.0, the first version with
+// benchmarks in mind). Only use APIs that exist in that version, with the same
+// meaning. A case whose `since` is newer than the version in package.json is a
+// feature that isn't released yet, so it is timed without a comparison.
 //
 // A case may set maxRatio to allow more than the default ratio, for a known
 // slowdown that is tracked in PENDING_MINOR_CHANGES.md. Lower it once fixed.
@@ -19,6 +23,7 @@ module.exports = [
     {
         // Fixed in 15.0.0: each convertible token level called toRgx() twice.
         name: "nested repeat(group()) resolution, 6 levels",
+        since: "15.0.0",
         iterations: 200,
         run(lib) {
             const token = nest(6, (t) => lib.rgxRepeat(lib.rgxGroup({}, [t, "x"]), 1, 3), "a");
@@ -28,6 +33,7 @@ module.exports = [
     {
         // Fixed in 15.0.0: nested wrappers resolved their token twice per check.
         name: "nested class wrappers resolution, 6 levels",
+        since: "15.0.0",
         iterations: 500,
         run(lib) {
             const token = nest(6, (t) => lib.rgxClassWrapper([t, "b"]), "a");
@@ -37,6 +43,7 @@ module.exports = [
     {
         // Sped up in 15.0.0 by resolving "resolve" definitions once.
         name: "lexing ~600 lexemes",
+        since: "15.0.0",
         iterations: 5,
         // About 1.4x of 15.0.0 when this was added, so 1.5x would be flaky. See PENDING_MINOR_CHANGES.md.
         maxRatio: 1.75,
@@ -55,6 +62,7 @@ module.exports = [
     },
     {
         name: "walker with parts over 200 words",
+        since: "15.0.0",
         iterations: 5,
         // About 2x of 15.0.0 when this was added, mostly from compiling each step as an ExtRegExp and running
         // pattern transformers since 15.2.0. See PENDING_MINOR_CHANGES.md.
@@ -72,6 +80,7 @@ module.exports = [
     },
     {
         name: "rgx template with constants and groups",
+        since: "15.0.0",
         iterations: 200,
         run(lib) {
             const rgx = lib.default;
@@ -86,6 +95,7 @@ module.exports = [
     },
     {
         name: "rgxParse of a medium regex",
+        since: "15.0.0",
         iterations: 200,
         run(lib) {
             const source = /^(?<user>[\w.+-]+)@(?<host>(?:[a-z\d-]+\.)+[a-z]{2,})(?::(\d{1,5}))?(?=\s|$)|\b(?:foo|bar|baz)+\b/i;
@@ -95,9 +105,53 @@ module.exports = [
     {
         // Rewritten in 15.0.0 to parse the pattern.
         name: "accent-insensitive flag transform",
+        since: "15.0.0",
         iterations: 200,
         run(lib) {
             return () => new lib.ExtRegExp("(?<word>caf[ée]|na[iï]ve|resume)\\s+\\w+", "ai");
+        },
+    },
+    {
+        name: "list parse of 100 items",
+        since: "15.2.0",
+        iterations: 20,
+        run(lib) {
+            const text = Array.from({ length: 100 }, (_, i) => `item${i}`).join(", ");
+            return () => lib.rgxList(/\w+/, ",", { padSeparator: true, min: 1, max: null }).parse(text);
+        },
+    },
+    {
+        name: "atomic group and possessive repeat, resolve and match",
+        since: "15.2.0",
+        iterations: 200,
+        run(lib) {
+            const text = "a".repeat(30) + "b";
+            return () => {
+                const regex = lib.rgxa([
+                    lib.rgxAtomic([lib.rgxRepeat(["a", "b"], 1, null, { possessive: true })]),
+                    lib.rgxRepeat(lib.rgxConstant("digit"), 0, null, { possessive: true }),
+                ]);
+                return regex.exec(text);
+            };
+        },
+    },
+    {
+        name: "exact text under the i and a flags",
+        since: "15.2.0",
+        iterations: 200,
+        run(lib) {
+            return () => lib.rgxa(["Café ", lib.rgxExact("Résumé"), /\s+\w+/], "ia");
+        },
+    },
+    {
+        // Not released yet: next minor after 15.2.0. Change `since` if the release gets another version.
+        name: "permutation parse of 6 items",
+        since: "15.3.0",
+        iterations: 50,
+        run(lib) {
+            const items = ["red", "green", "blue", "cyan", "magenta", "yellow"];
+            const text = ["yellow", "blue", "red", "magenta", "cyan", "green"].join(" ");
+            return () => lib.rgxPermutation(items, { separator: " " }).parse(text);
         },
     },
 ];

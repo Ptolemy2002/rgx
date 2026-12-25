@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 // Runs the benchmark cases in ./cases.js against the current build (./dist)
-// and the 15.0.0 baseline (the "rgx-baseline" dev dependency), in the same
-// process, alternating between them, and compares the median times. Exits
-// with code 1 if any case is slower than the baseline by more than the
-// allowed ratio. See bench/README.md.
+// and each case's baseline (the published version named by its `since`), in
+// the same process, alternating between them, and compares the median times.
+// Baselines are installed from npm into bench/.baselines the first time they
+// are needed. Exits with code 1 if any case is slower than its baseline by
+// more than the allowed ratio. See bench/README.md.
 
 const fs = require("fs");
 const path = require("path");
+const { execFileSync } = require("child_process");
 const cases = require("./cases");
+
+const PACKAGE_NAME = "@ptolemy2002/rgx";
+const BASELINES_DIR = path.join(__dirname, ".baselines");
 
 function parseArgs(argv) {
     const args = {
@@ -40,20 +45,49 @@ function parseArgs(argv) {
     return args;
 }
 
-function loadLibraries() {
+function parseVersion(version) {
+    const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+    if (!match) throw new Error(`Invalid version "${version}" (expected x.y.z)`);
+    return match.slice(1).map(Number);
+}
+
+function compareVersions(a, b) {
+    const [pa, pb] = [parseVersion(a), parseVersion(b)];
+    for (let i = 0; i < 3; i++) {
+        if (pa[i] !== pb[i]) return pa[i] - pb[i];
+    }
+    return 0;
+}
+
+function loadCurrent() {
     const distPath = path.resolve(__dirname, "../dist/index.js");
     if (!fs.existsSync(distPath)) {
         throw new Error("No build found in dist/. Run `npm run build` first (or use `npm run bench`, which builds).");
     }
+    return require(distPath);
+}
 
-    let baseline;
-    try {
-        baseline = require("rgx-baseline");
-    } catch (e) {
-        throw new Error("The rgx-baseline dev dependency (@ptolemy2002/rgx@15.0.0) isn't installed. Run `pnpm install`.");
+// Loads a published version, installing it into bench/.baselines/<version> first if needed.
+function loadBaseline(version) {
+    const prefix = path.join(BASELINES_DIR, version);
+    const packageDir = path.join(prefix, "node_modules", ...PACKAGE_NAME.split("/"));
+    const packageJson = path.join(packageDir, "package.json");
+
+    const installed = fs.existsSync(packageJson) && JSON.parse(fs.readFileSync(packageJson, "utf8")).version === version;
+    if (!installed) {
+        console.log(`Installing ${PACKAGE_NAME}@${version} into ${path.relative(process.cwd(), prefix)}`);
+        fs.mkdirSync(prefix, { recursive: true });
+        try {
+            execFileSync("npm", [
+                "install", "--prefix", prefix, "--no-save", "--no-package-lock", "--no-audit", "--no-fund",
+                "--ignore-scripts", "--loglevel", "error", `${PACKAGE_NAME}@${version}`,
+            ], { stdio: ["ignore", "inherit", "inherit"], shell: process.platform === "win32" });
+        } catch (e) {
+            throw new Error(`Couldn't install ${PACKAGE_NAME}@${version}. Is it published? If the case's feature was released under another version, fix its \`since\`.`);
+        }
     }
 
-    return { current: require(distPath), baseline };
+    return require(packageDir);
 }
 
 function median(values) {
@@ -69,28 +103,29 @@ function timeRound(fn, iterations) {
     return Number(process.hrtime.bigint() - start) / 1e6 / iterations;
 }
 
-function runCase(benchCase, libs, rounds) {
-    const fns = {
-        current: benchCase.run(libs.current),
-        baseline: benchCase.run(libs.baseline),
-    };
+function runCase(benchCase, current, baseline, rounds) {
+    const sides = { current: benchCase.run(current) };
+    if (baseline) sides.baseline = benchCase.run(baseline);
+    const names = Object.keys(sides);
 
-    // Warm up both, so the JIT has seen each before measuring.
+    // Warm up each side, so the JIT has seen it before measuring.
     for (let i = 0; i < 3; i++) {
-        timeRound(fns.baseline, benchCase.iterations);
-        timeRound(fns.current, benchCase.iterations);
+        for (const side of names) timeRound(sides[side], benchCase.iterations);
     }
 
-    const samples = { current: [], baseline: [] };
+    const samples = Object.fromEntries(names.map((side) => [side, []]));
     for (let i = 0; i < rounds; i++) {
         // Alternate the order, so neither side always runs right after the other.
-        const order = i % 2 ? ["current", "baseline"] : ["baseline", "current"];
-        for (const side of order) samples[side].push(timeRound(fns[side], benchCase.iterations));
+        const order = i % 2 ? [...names].reverse() : names;
+        for (const side of order) samples[side].push(timeRound(sides[side], benchCase.iterations));
     }
 
-    const current = median(samples.current);
-    const baseline = median(samples.baseline);
-    return { name: benchCase.name, current, baseline, ratio: current / baseline };
+    const result = { name: benchCase.name, since: benchCase.since, current: median(samples.current) };
+    if (baseline) {
+        result.baseline = median(samples.baseline);
+        result.ratio = result.current / result.baseline;
+    }
+    return result;
 }
 
 function formatMs(ms) {
@@ -99,41 +134,57 @@ function formatMs(ms) {
 
 function main() {
     const args = parseArgs(process.argv.slice(2));
-    const libs = loadLibraries();
+    const version = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../package.json"), "utf8")).version;
+    const current = loadCurrent();
     const selected = cases.filter((c) => !args.filter || c.name.toLowerCase().includes(args.filter));
     if (selected.length === 0) throw new Error(`No benchmark case matches "${args.filter}"`);
+    for (const c of selected) parseVersion(c.since);
 
-    console.log(`Comparing the current build with 15.0.0 (${args.rounds} rounds, failing above ${args.maxRatio}x unless a case allows more)\n`);
+    console.log(
+        `Comparing the current build (${version}) with the version each case was added in ` +
+        `(${args.rounds} rounds, failing above ${args.maxRatio}x unless a case allows more)\n`
+    );
 
+    const baselines = new Map();
     const results = [];
     for (const benchCase of selected) {
-        const result = runCase(benchCase, libs, args.rounds);
-        // A case can allow more than the default, for a slowdown that is known and tracked.
-        result.maxRatio = benchCase.maxRatio ?? args.maxRatio;
-        result.passed = result.ratio <= result.maxRatio;
+        // A case newer than the running version measures a feature that isn't released yet, so it has no baseline.
+        const released = compareVersions(benchCase.since, version) <= 0;
+        if (released && !baselines.has(benchCase.since)) baselines.set(benchCase.since, loadBaseline(benchCase.since));
+
+        const result = runCase(benchCase, current, released ? baselines.get(benchCase.since) : null, args.rounds);
+        if (released) {
+            // A case can allow more than the default, for a slowdown that is known and tracked.
+            result.maxRatio = benchCase.maxRatio ?? args.maxRatio;
+            result.passed = result.ratio <= result.maxRatio;
+            console.log(
+                `${result.passed ? "ok  " : "FAIL"} ${result.name}: ${formatMs(result.current)} vs ` +
+                `${formatMs(result.baseline)} in ${result.since} (${result.ratio.toFixed(2)}x, max ${result.maxRatio}x)`
+            );
+        } else {
+            result.passed = true;
+            console.log(`new  ${result.name}: ${formatMs(result.current)} (not compared, since ${result.since} isn't released)`);
+        }
         results.push(result);
-        console.log(
-            `${result.passed ? "ok  " : "FAIL"} ${result.name}: ` +
-            `${formatMs(result.current)} vs ${formatMs(result.baseline)} (${result.ratio.toFixed(2)}x, max ${result.maxRatio}x)`
-        );
     }
 
     const failed = results.filter((r) => !r.passed);
 
     if (args.json) {
-        fs.writeFileSync(args.json, JSON.stringify({ maxRatio: args.maxRatio, rounds: args.rounds, results }, null, 2) + "\n");
+        fs.writeFileSync(args.json, JSON.stringify({ version, maxRatio: args.maxRatio, rounds: args.rounds, results }, null, 2) + "\n");
     }
 
     if (process.env.GITHUB_STEP_SUMMARY) {
-        const rows = results.map((r) =>
-            `| ${r.passed ? "✅" : "❌"} | ${r.name} | ${formatMs(r.current)} | ${formatMs(r.baseline)} | ${r.ratio.toFixed(2)}x | ${r.maxRatio}x |`
+        const rows = results.map((r) => r.ratio === undefined
+            ? `| 🆕 | ${r.name} | ${formatMs(r.current)} | ${r.since} (unreleased) | | |`
+            : `| ${r.passed ? "✅" : "❌"} | ${r.name} | ${formatMs(r.current)} | ${formatMs(r.baseline)} (${r.since}) | ${r.ratio.toFixed(2)}x | ${r.maxRatio}x |`
         );
         fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
-            "## Benchmarks against 15.0.0",
+            `## Benchmarks (current build: ${version})`,
             "",
-            `Fails when a case takes more than its maximum ratio of the time it takes in 15.0.0 (${args.maxRatio}x unless the case allows more).`,
+            `Each case is compared with the version its feature was added in, and fails above its maximum ratio (${args.maxRatio}x unless the case allows more).`,
             "",
-            "| | Case | Current | 15.0.0 | Ratio | Max |",
+            "| | Case | Current | Baseline | Ratio | Max |",
             "| --- | --- | --- | --- | --- | --- |",
             ...rows,
             "",
@@ -141,10 +192,10 @@ function main() {
     }
 
     if (failed.length > 0) {
-        console.error(`\n${failed.length} case(s) were slower than allowed compared to 15.0.0.`);
+        console.error(`\n${failed.length} case(s) were slower than allowed compared to their baseline.`);
         process.exitCode = 1;
     } else {
-        console.log("\nAll cases are within their allowed ratio of 15.0.0.");
+        console.log("\nAll compared cases are within their allowed ratio.");
     }
 }
 
