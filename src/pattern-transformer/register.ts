@@ -3,6 +3,7 @@ import { ExtRegExp } from "src/ExtRegExp";
 import { modifierGroupAlternativesPatternTransformer, modifierGroupLeaksPatternTransformer } from "./modifierGroup";
 import { finishRGXAtomicGroups } from "src/internal/finishAtomicGroups";
 import { scanOptionsFromFlags } from "src/internal/scanRegexSource";
+import { bumpRGXCompileRegistryVersion } from "src/internal/compiledRegexCache";
 
 // A rewrite applied to every finished pattern the library compiles, usually to work around a regex engine bug. It
 // receives the pattern's source and vanilla flags, and returns a source that matches the same strings with the same
@@ -29,6 +30,7 @@ export function listRGXPatternTransformers(enabledOnly: boolean = false): string
 export function registerRGXPatternTransformer(id: string, transformer: RGXPatternTransformer, enabled: boolean = true): void {
     if (patternTransformers.has(id)) throw new RGXPatternTransformerConflictError("Pattern transformer already exists under this id.", id);
     patternTransformers.set(id, { transformer, enabled });
+    bumpRGXCompileRegistryVersion();
 }
 
 export function isRGXPatternTransformerEnabled(id: string): boolean {
@@ -39,10 +41,13 @@ export function isRGXPatternTransformerEnabled(id: string): boolean {
 export function setRGXPatternTransformerEnabled(id: string, enabled: boolean): void {
     assertHasRGXPatternTransformer(id);
     patternTransformers.get(id)!.enabled = enabled;
+    bumpRGXCompileRegistryVersion();
 }
 
 export function unregisterRGXPatternTransformer(id: string): boolean {
-    return patternTransformers.delete(id);
+    const deleted = patternTransformers.delete(id);
+    if (deleted) bumpRGXCompileRegistryVersion();
+    return deleted;
 }
 
 export function registerBuiltInRGXPatternTransformers() {

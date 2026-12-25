@@ -16,6 +16,10 @@ Changes to the exact regex source the library outputs aren't considered breaking
 - The `RGXParsableToken` interface describes class tokens with a parse pass of their own (`parse(text, options)` and `matchesWhole(text, flags)`), with `isRGXParsableToken` and `assertRGXParsableToken` to check for one. `RGXListToken` and `RGXPermutationToken` implement it, and their parse options are now both the new `RGXTokenParseOptions` type (`RGXListParseOptions` and `RGXPermutationParseOptions` are kept as aliases). See [parsable.md](./docs/class/token/parsable.md).
 - `RGXListToken` has a `matchesWhole(text, flags)` method, which checks whether the list's pattern matches all of the text, with the regex cached per set of flags. `parse()` accepts a `matched` option, which has no effect yet.
 
+### Fixed
+
+- Walking and lexing are faster again, after 15.2.0 made them slower than 15.0.0 (about 2x for walking and 1.4x for lexing in the new benchmarks). They built a new `ExtRegExp` for every match attempt (adding the `y` or `g` flag), and building an `ExtRegExp` had become more than twice as slow with exact text, atomic groups and pattern transformers. Now `regexMatchAtPosition`, `regexMatchAfterPosition` and the functions built on them reuse the sticky or global copy made for the same regex object, the walker reuses the regex compiled for a step source it has seen before, and both caches start over whenever a flag or pattern transformer is registered, unregistered, enabled or disabled. Building an `ExtRegExp` is faster too, since the built-in pattern transformers skip patterns with no case modifier group without parsing them, and checking flags is cheaper. Walking and lexing are now faster than in 15.0.0 (about 0.55x of its time in the benchmarks).
+
 ### Development
 
 These don't change the published package.

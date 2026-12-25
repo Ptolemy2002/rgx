@@ -7,6 +7,7 @@ import { finishRGXAtomicGroups, hideRGXAtomicCaptures } from "./internal/finishA
 import { applyRGXPatternTransformersToSource } from "./pattern-transformer/register";
 import { registeredRGXPatternTransformers, resolveRGXPatternTransformerSelection, RGXPatternTransformerSelection } from "./pattern-transformer/default";
 import { isValidVanillaRegexFlags } from "./typeGuards";
+import { bumpRGXCompileRegistryVersion } from "./internal/compiledRegexCache";
 import { ValidRegexFlags } from "./types";
 
 export type RegExpFlagTransformer = (exp: RegExp) => [string, string];
@@ -124,10 +125,12 @@ export function registerFlagTransformer(key: string, transformer: RegExpFlagTran
     if (isValidVanillaRegexFlags(key)) throw new RGXFlagTransformerConflictError("Transformer key conflicts with a vanilla regex flag.", key);
     if (!isFlagKeyAvailable(key)) throw new RGXFlagTransformerConflictError("Transformer already exists under this key.", key);
     flagTransformers[key] = transformer;
+    bumpRGXCompileRegistryVersion();
 }
 
 export function unregisterFlagTransformer(key: string): void {
     delete flagTransformers[key];
+    bumpRGXCompileRegistryVersion();
 }
 
 export function applyFlagTransformers(regex: RegExp, flags: string, alreadyAppliedFlags: string = ''): RegExp {
@@ -177,11 +180,13 @@ export function extractCustomRegexFlags(flags: string): string {
 }
 
 export function extractVanillaRegexFlags(flags: string): string {
-    for (const flag in flagTransformers) {
-        flags = flags.replaceAll(flag, '');
+    // Flag transformer keys are single characters, so this keeps every character that isn't one.
+    let vanillaFlags = '';
+    for (const flag of flags) {
+        if (!Object.prototype.hasOwnProperty.call(flagTransformers, flag)) vanillaFlags += flag;
     }
 
-    return flags;
+    return vanillaFlags;
 }
 
 export function isValidRegexFlags(flags: string): flags is ValidRegexFlags {

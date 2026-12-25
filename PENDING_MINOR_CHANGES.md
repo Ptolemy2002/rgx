@@ -90,13 +90,6 @@ Each entry has a `##` heading naming the change, followed by:
 - **Effort**: L. Escapes, character classes and backreferences under `i` are the hard parts.
 - **Notes**: This fits the pattern transformer system (see [docs/pattern-transformer.md](./docs/pattern-transformer.md)) as a built-in transformer registered disabled. Lowering the `engines` requirement would also mean running the tests on the older Node versions.
 
-## Walker and lexer speed back to 15.0.0
-
-- **Idea**: Find and remove what made walking about 2x and lexing about 1.4x slower than in 15.0.0 (measured by `npm run bench` when it was added). A profile of the walker case shows most of the time in compiling each step as an `ExtRegExp`: `extractVanillaRegexFlags`, `regexWithFlags`, `createRegex`, and listing and running the pattern transformers for every step.
-- **Why**: The benchmarks only pass today because the `walker` and `lexing` cases in `bench/cases.js` allow more than the default 1.5x (2.5x and 1.75x).
-- **Effort**: S to M.
-- **Notes**: Once fixed, lower or remove those cases' `maxRatio`. Caching a compiled step must still respect dynamic parts and the flag and pattern transformer registries changing between steps, or it changes behavior (see `resolveOnce` on `RGXLexer` for how that was handled for lexer definitions).
-
 ## Let flag transformers see exact text
 
 - **Idea**: An option on `registerFlagTransformer` (such as `{ seesExactText: true }`) that gives that transformer the pattern with its exact text still in its marker groups, instead of emptied out.

@@ -40,7 +40,7 @@ describe("modifierGroupAlternativesPatternTransformer", () => {
     });
 
     it("leaves sources the engine reads correctly alone", () => {
-        for (const source of ["(?:a|[b])", "(?i:[a]b)", "(?i:a|\\w)", "(?m:a|[b])", "(?i:)", "a)"]) {
+        for (const source of ["(?:a|[b])", "(?i:[a]b)", "(?i:a|\\w)", "(?m:a|[b])", "(?i:)", "a)", "(?i:a|[b]))"]) {
             expect(modifierGroupAlternativesPatternTransformer(source, "")).toBe(source);
         }
         expect(modifierGroupAlternativesPatternTransformer("(?i:a|[b])", "u")).toBe("(?i:a|[b])");
@@ -64,7 +64,7 @@ describe("modifierGroupLeaksPatternTransformer", () => {
     });
 
     it("leaves sources the engine reads correctly alone", () => {
-        for (const source of ["(?i:a)", "(?i:a)(?:b)", "(?i:a)(?=b)", "(?i:a)(b)*", "(?m:a)[B]", "a)"]) {
+        for (const source of ["(?i:a)", "(?i:a)(?:b)", "(?i:a)(?=b)", "(?i:a)(b)*", "(?m:a)[B]", "a)", "(?i:a))"]) {
             expect(modifierGroupLeaksPatternTransformer(source, "v")).toBe(source);
         }
         expect(modifierGroupLeaksPatternTransformer("(?i:a)[B]", "")).toBe("(?i:a)[B]");

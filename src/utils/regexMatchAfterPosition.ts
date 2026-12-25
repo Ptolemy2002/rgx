@@ -1,5 +1,5 @@
 import { assertInRange } from "src/errors/outOfBounds";
-import { regexWithFlags } from "./regexWithFlags";
+import { cachedRegexWithFlag } from "src/internal/compiledRegexCache";
 import { RGXRegexNotMatchedAfterPositionError } from "src/errors";
 
 export function regexMatchAfterPosition(regex: RegExp, str: string, position: number, includeMatch: true): [number, RegExpExecArray] | null;
@@ -13,7 +13,7 @@ export function regexMatchAfterPosition(regex: RegExp, str: string, position: nu
     */
     assertInRange(position, { min: 0, max: str.length, inclusiveRight: false }, 'String index out of bounds');
 
-    const globalRegex = regexWithFlags(regex, "g");
+    const globalRegex = cachedRegexWithFlag(regex, "g");
     globalRegex.lastIndex = position;
     const match = globalRegex.exec(str);
 

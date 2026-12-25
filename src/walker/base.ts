@@ -7,7 +7,8 @@ import { RGXToken, ValidRegexFlags } from "src/types";
 import { RGXPart, RGXCapture, RGXPartLossControl } from "./part";
 import { resolveRGXToken } from "src/resolve";
 import { rgxConcat } from "src/concat";
-import { assertRegexMatchesAfterPosition, assertRegexMatchesAtPosition, createRegex, regexWithFlags } from "src/utils";
+import { assertRegexMatchesAfterPosition, assertRegexMatchesAtPosition } from "src/utils";
+import { cachedRegexWithFlag, cachedStepRegex } from "src/internal/compiledRegexCache";
 import { RGXClassUnionToken, RGXGroupToken } from "src/class";
 import { createAssertRGXClassGuardFunction, createRGXClassGuardFunction } from "src/utils";
 import { RGXCurrentTokenNotFoundError } from "src/errors/currentTokenNotFound";
@@ -286,7 +287,7 @@ export class RGXWalker<R, S = unknown> {
         const plain = this.resolveStepToken(token);
         // Without branch groups, group numbers don't shift.
         const source = this.checkStep(token, plain, false);
-        const match = this.matchRegex(createRegex(source, "", true));
+        const match = this.matchRegex(cachedStepRegex(source));
         return includeMatch ? match : match[0];
     }
 
@@ -322,7 +323,7 @@ export class RGXWalker<R, S = unknown> {
         if (this.atSourceEnd()) {
             // The match utilities only accept positions inside the source, but a step can still match the empty
             // string at its end. Matching at or after the end are the same thing here.
-            const sticky = regexWithFlags(regex, "y");
+            const sticky = cachedRegexWithFlag(regex, "y");
             sticky.lastIndex = this.source.length;
             const endMatch = sticky.exec(this.source);
             if (endMatch === null) {
@@ -538,7 +539,7 @@ export class RGXWalker<R, S = unknown> {
             let match: RegExpExecArray;
             try {
                 // Compiled as an ExtRegExp, which takes atomic groups out of the match.
-                match = this.matchRegex(createRegex(singleSource ?? resolveFinishedRGXSource(() => withRGXExactStrings(this.exact, () => resolveRGXToken(branchesToken(branches)))), "", true));
+                match = this.matchRegex(cachedStepRegex(singleSource ?? resolveFinishedRGXSource(() => withRGXExactStrings(this.exact, () => resolveRGXToken(branchesToken(branches))))));
             } catch (e) {
                 if (e instanceof RGXRegexNotMatchedAtPositionError || e instanceof RGXRegexNotMatchedAfterPositionError) {
                     const owners = [...new Set(branches.flatMap(branch => branch.owner === null ? [] : [branch.owner]))];

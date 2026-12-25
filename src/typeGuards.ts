@@ -417,8 +417,10 @@ export function isValidVanillaRegexFlags(value: string): value is t.ValidVanilla
     if (!patternMatch) return false;
 
     // No repeated flags allowed
-    const flagsSet = new Set(value);
-    return flagsSet.size === value.length;
+    for (let i = 0; i < value.length; i++) {
+        if (value.indexOf(value[i]!, i + 1) !== -1) return false;
+    }
+    return true;
 }
 
 export function assertValidVanillaRegexFlags(value: string): asserts value is t.ValidVanillaRegexFlags {

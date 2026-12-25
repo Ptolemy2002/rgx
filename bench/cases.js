@@ -45,8 +45,6 @@ module.exports = [
         name: "lexing ~600 lexemes",
         since: "15.0.0",
         iterations: 5,
-        // About 1.4x of 15.0.0 when this was added, so 1.5x would be flaky. See PENDING_MINOR_CHANGES.md.
-        maxRatio: 1.75,
         run(lib) {
             const definitions = {
                 default: [
@@ -64,9 +62,6 @@ module.exports = [
         name: "walker with parts over 200 words",
         since: "15.0.0",
         iterations: 5,
-        // About 2x of 15.0.0 when this was added, mostly from compiling each step as an ExtRegExp and running
-        // pattern transformers since 15.2.0. See PENDING_MINOR_CHANGES.md.
-        maxRatio: 2.5,
         run(lib) {
             const source = Array.from({ length: 200 }, (_, i) => `w${i}`).join(" ");
             return () => {
@@ -76,6 +71,18 @@ module.exports = [
                 const space = lib.rgxPart(/ ?/);
                 return lib.rgxWalker(source, [word, space], { reduced: [], looping: true }).walk();
             };
+        },
+    },
+    {
+        // Every step in a walk is different, so within a walk none of them can reuse a regex compiled for an earlier one.
+        name: "walker with 100 distinct steps",
+        since: "15.0.0",
+        iterations: 20,
+        run(lib) {
+            const words = Array.from({ length: 100 }, (_, i) => `word${i}`);
+            const source = words.join(" ");
+            const steps = words.map((word, i) => i === 0 ? word : lib.rgxGroup({}, [" ", word]));
+            return () => lib.rgxWalker(source, steps).walk();
         },
     },
     {
